@@ -6,21 +6,34 @@ function normalizeSectionName(label) {
   return String(label || '').trim().replace(/\s+/g, ' ');
 }
 
+function isLikelyFrequencyText(value) {
+  const text = normalizeSectionName(value).toLowerCase();
+  if (!text) return false;
+  return /\b(\d+\s*(?:-\s*\d+)?\s*x\s*\/?\s*(?:day|week)|daily|weekly|before activity|after activity|as prescribed)\b/i.test(text);
+}
+
 function extractSectionFrequency(label) {
   const cleanLabel = normalizeSectionName(label);
   if (!cleanLabel) return { name: '', frequencyLabel: '' };
 
-  const weeklyMatch = cleanLabel.match(/^(.*?)(?:\s+|\s*[—-]\s*)(\d+\s*(?:-\s*\d+)?\s*x\s*\/?\s*week)$/i);
-  if (weeklyMatch) {
-    const sectionName = normalizeSectionName(weeklyMatch[1]);
-    const frequencyLabel = normalizeSectionName(weeklyMatch[2]).replace(/\s+/g, '');
+  const delimiterMatch = cleanLabel.match(/^(.*?)\s*(?::|—)\s*(.+)$/);
+  if (delimiterMatch && isLikelyFrequencyText(delimiterMatch[2])) {
+    const sectionName = normalizeSectionName(delimiterMatch[1]);
+    const frequencyLabel = normalizeSectionName(delimiterMatch[2]).replace(/\s*\/\s*/g, '/');
+    if (sectionName) return { name: sectionName, frequencyLabel };
+  }
+
+  const trailingFreqMatch = cleanLabel.match(/^(.*?)(?:\s+|\s*—\s*)(\d+\s*(?:-\s*\d+)?\s*x\s*\/?\s*(?:day|week))$/i);
+  if (trailingFreqMatch) {
+    const sectionName = normalizeSectionName(trailingFreqMatch[1]);
+    const frequencyLabel = normalizeSectionName(trailingFreqMatch[2]).replace(/\s*\/\s*/g, '/').replace(/\s+/g, '');
     if (sectionName) return { name: sectionName, frequencyLabel };
   }
 
   if (/^daily\b/i.test(cleanLabel)) {
     return {
       name: cleanLabel,
-      frequencyLabel: 'Daily'
+      frequencyLabel: 'daily'
     };
   }
 
@@ -52,6 +65,14 @@ function parseSectionHeader(line) {
     if (sectionName && !/^program$/i.test(sectionName) && !/^frequency$/i.test(sectionName)) return sectionName;
   }
 
+  const inlineHeaderMatch = trimmed.match(/^(.+?)\s*(?::|—)\s*(.+)$/);
+  if (inlineHeaderMatch && isLikelyFrequencyText(inlineHeaderMatch[2])) {
+    const sectionName = normalizeSectionName(inlineHeaderMatch[1]);
+    if (sectionName && !/^program$/i.test(sectionName) && !/^frequency$/i.test(sectionName)) {
+      return `${sectionName}: ${normalizeSectionName(inlineHeaderMatch[2])}`;
+    }
+  }
+
   return '';
 }
 
@@ -66,8 +87,11 @@ export function parseProgramInput(text) {
   const ensureSection = () => {
     if (!currentSection) {
       currentSection = {
-        name: 'Exercises',
+        title: 'Program',
+        name: 'Program',
         frequencyLabel: '',
+        frequency: '',
+        description: '',
         lines: [],
         order: sections.length
       };
@@ -104,9 +128,12 @@ export function parseProgramInput(text) {
       flushSection();
       const parsed = extractSectionFrequency(header);
       currentSection = {
+        title: parsed.name || header,
         name: parsed.name || header,
         rawLabel: header,
         frequencyLabel: parsed.frequencyLabel,
+        frequency: parsed.frequencyLabel,
+        description: '',
         lines: [],
         order: sections.length
       };

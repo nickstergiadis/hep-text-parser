@@ -61,12 +61,11 @@ export function resolveExerciseInstructions({
     };
   }
 
-  const fallbackName = displayName || canonicalName || 'this exercise';
   return {
     instructions: [
-      `Set up for ${String(fallbackName).toLowerCase()} in a comfortable position.`,
-      'Move in a slow and controlled way.',
-      'Stop and contact your clinician if your symptoms significantly worsen.'
+      'Custom exercise: specific instructions not available in library.',
+      "Follow your clinician's written guidance for setup, movement, and dosage.",
+      'Stop and contact your clinician if symptoms significantly worsen.'
     ],
     instructionSource: 'fallback',
     templateKey: null,

@@ -198,21 +198,25 @@ function generateProgram() {
   let exerciseIndex = 0;
   programSections = parsedProgram.sections.map((section, sectionIndex) => {
     const sectionId = `section-${sectionIndex}-${Date.now()}`;
+    const resolvedSectionFrequency = (section.frequencyLabel || frequency || (hasExplicitSections ? '' : 'as prescribed')).trim();
     const sectionExercises = section.lines
       .filter(line => /[a-z0-9]/i.test(line))
-      .map((line) => buildExerciseObject(line, frequency, exerciseIndex++, {
+      .map((line) => buildExerciseObject(line, resolvedSectionFrequency, exerciseIndex++, {
         id: sectionId,
-        name: section.name || 'Exercises',
-        rawLabel: section.rawLabel || section.name || 'Exercises',
-        frequencyLabel: section.frequencyLabel || '',
+        name: section.title || section.name || 'Program',
+        rawLabel: section.rawLabel || section.title || section.name || 'Program',
+        frequencyLabel: resolvedSectionFrequency,
         order: section.order ?? sectionIndex
       }));
 
-    return {
+
+  return {
       id: sectionId,
-      name: section.name || 'Exercises',
-      rawLabel: section.rawLabel || section.name || 'Exercises',
-      frequencyLabel: section.frequencyLabel || '',
+      title: section.title || section.name || 'Program',
+      name: section.title || section.name || 'Program',
+      rawLabel: section.rawLabel || section.title || section.name || 'Program',
+      frequencyLabel: resolvedSectionFrequency,
+      frequency: resolvedSectionFrequency,
       notes: '',
       order: section.order ?? sectionIndex,
       exercises: sectionExercises
@@ -226,13 +230,14 @@ function generateProgram() {
   persistDraftState();
 }
 
-function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
+function buildExerciseObject(line, sectionFrequency, index, sectionMeta = {}) {
   const normalizedLine = line.toLowerCase();
   const setsDurationMatch = normalizedLine.match(new RegExp(`(\\d+)\\s*x\\s*(\\d+)\\s*${TIME_UNIT_PATTERN}\\b`, 'i'));
   const setsRepsMatch = normalizedLine.match(/(\d+)\s*x\s*(\d+)/i);
   const holdMatch = normalizedLine.match(new RegExp(`hold\\s*(\\d+)\\s*${TIME_UNIT_PATTERN}\\b`, 'i'));
   const sideMatch = normalizedLine.match(/each side|per side|each leg|each arm|left|right/i);
-  const freqInlineMatch = normalizedLine.match(/daily|\d+\s*x\s*\/\s*week|\d+x\/week|\d+ times per week/i);
+  const freqInlineMatch = normalizedLine.match(/daily|weekly|\d+\s*(?:-\s*\d+)?\s*x\s*\/\s*(?:day|week)|\d+\s*(?:-\s*\d+)?x\/(?:day|week)|\d+\s+times\s+per\s+week|before activity|after activity|as prescribed/i);
+  const frequencyOverride = freqInlineMatch ? String(freqInlineMatch[0]).trim() : '';
 
   const canonicalMatch = matchExerciseToCanonical(line, canonicalExerciseLibrary);
   const canonical = canonicalMatch.canonical;
@@ -278,16 +283,25 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     displayName,
     rawInput: line,
     aliases: canonical?.aliases || [],
-    existingInstructions: canonical?.instructions_short ? [canonical.instructions_short] : genericInstructions(displayName),
+    existingInstructions: canonical?.instructions_short ? [canonical.instructions_short] : [],
     instructionSource: 'generated'
   });
+
+  if (resolvedInstructions.instructionSource === 'fallback') {
+    console.warn('[HEP] Unmatched exercise instruction template', {
+      rawInput: line,
+      normalizedLookup: lookupContext.normalizedLookup,
+      canonicalLookupKey: lookupContext.canonicalLookupKey,
+      canonicalExerciseId: canonical?.exercise_id || null,
+      matchedCanonicalName: canonical?.canonical_name || null
+    });
+  }
 
   return {
     id: `ex-${index}-${Date.now()}`,
     raw_input: line,
     name: extractedName,
     display_name: displayName,
-    display_title: lookupContext.displayTitle,
     canonical_lookup_key: lookupContext.canonicalLookupKey,
     modifiers: lookupContext.modifiers,
     canonicalName,
@@ -299,14 +313,15 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     duration: setsDurationMatch ? `${setsDurationMatch[2]} ${normalizeTimeUnit(setsDurationMatch[3])}` : '',
     hold: holdMatch ? `${holdMatch[1]} ${normalizeTimeUnit(holdMatch[2])}` : '',
     side: sideMatch ? sideMatch[0] : '',
-    frequency: freqInlineMatch ? freqInlineMatch[0] : frequency,
+    frequency: frequencyOverride || sectionFrequency || '',
+    frequency_override: frequencyOverride || '',
     instructions: resolvedInstructions.instructions,
     instruction_source: resolvedInstructions.instructionSource,
     notes,
     section_id: sectionMeta.id || 'section-0',
-    section_name: sectionMeta.name || 'Exercises',
-    section_label: sectionMeta.rawLabel || sectionMeta.name || 'Exercises',
-    section_frequency_label: sectionMeta.frequencyLabel || '',
+    section_name: sectionMeta.name || 'Program',
+    section_label: sectionMeta.rawLabel || sectionMeta.name || 'Program',
+    section_frequency_label: sectionMeta.frequencyLabel || sectionFrequency || '',
     section_order: Number.isInteger(sectionMeta.order) ? sectionMeta.order : 0,
     videoMode: videoAssignment.videoMode,
     videoSource: videoAssignment.videoSource,
@@ -329,7 +344,7 @@ function renderEditors() {
   editorListEl.innerHTML = exercises.map((exercise, index) => `
     <article class="editor-card" data-id="${exercise.id}">
       <h3>${index + 1}. ${escapeHtml(exercise.display_name)}</h3>
-      <p class="editor-section-label">${escapeHtml(exercise.section_label || exercise.section_name || 'Exercises')}</p>
+      <p class="editor-section-label">${escapeHtml(exercise.section_label || exercise.section_name || 'Program')}</p>
       <div class="field-block"><label class="small-label">Exercise name</label><input data-field="display_name" value="${escapeAttribute(exercise.display_name)}" /></div>
       <div class="grid three-col field-block">
         <div><label class="small-label">Sets</label><input data-field="sets" value="${escapeAttribute(exercise.sets)}" /></div>
@@ -339,7 +354,7 @@ function renderEditors() {
       <div class="grid three-col field-block">
         <div><label class="small-label">Hold</label><input data-field="hold" value="${escapeAttribute(exercise.hold)}" placeholder="e.g. 5 sec" /></div>
         <div><label class="small-label">Side</label><input data-field="side" value="${escapeAttribute(exercise.side)}" /></div>
-        <div><label class="small-label">Frequency</label><input data-field="frequency" value="${escapeAttribute(exercise.frequency)}" /></div>
+        <div><label class="small-label">Frequency override</label><input data-field="frequency_override" value="${escapeAttribute(exercise.frequency_override)}" placeholder="Optional" /></div>
       </div>
       <div class="field-block"><label class="small-label">Notes</label><input data-field="notes" value="${escapeAttribute(exercise.notes)}" /></div>
       <div class="field-block"><label class="small-label">Instructions (one per line)</label><textarea data-field="instructions" rows="3">${escapeHtml(exercise.instructions.join('\n'))}</textarea></div>
@@ -358,8 +373,13 @@ function handleEditorChange(event) {
   if (field === 'instructions') {
     exercise.instructions = splitInputLines(event.target.value);
     exercise.instruction_source = 'custom';
+  } else {
+    exercise[field] = event.target.value;
+    if (field === 'frequency_override') {
+      const sectionFrequency = String(exercise.section_frequency_label || '').trim();
+      exercise.frequency = exercise.frequency_override || sectionFrequency || '';
+    }
   }
-  else exercise[field] = event.target.value;
   renderPreview();
   persistDraftState();
 }
@@ -378,13 +398,19 @@ function renderPreview() {
   const sectionsForPreview = buildSectionsForOutput();
   const showSectionHeaders = hasExplicitSections || sectionsForPreview.length > 1;
   const cardsHtml = sectionsForPreview.map((section, sectionIndex) => {
+    const sectionHeadingLabel = section.frequencyLabel
+      ? `${section.title} — ${section.frequencyLabel}`
+      : section.title;
     const sectionHeading = showSectionHeaders
-      ? `<div class="preview-section-header"><h3>${escapeHtml(section.label)}</h3></div>`
+      ? `<div class="preview-section-header"><h3>${escapeHtml(section.title)}</h3>${section.frequencyLabel ? `<p>${escapeHtml(section.frequencyLabel)}</p>` : ''}</div>`
       : '';
 
     const sectionCards = section.exercises.map((exercise, index) => {
       const resolvedExercise = resolveInstructionsForExercise(exercise);
-      const dose = buildDoseString(exercise);
+      const dose = buildDoseString({
+        ...exercise,
+        frequency: shouldShowExerciseFrequency(exercise, section) ? getExerciseFrequency(exercise, section.frequencyLabel) : ''
+      });
       const instructions = `<ol class="instructions-list">${resolvedExercise.instructions.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ol>`;
       const safeVideoUrl = String(exercise.videoUrl || '').trim();
       const videoLabel = exercise.videoLabel || 'Watch video';
@@ -395,7 +421,7 @@ function renderPreview() {
       return `<article class="exercise-card"><div class="exercise-top"><p class="exercise-name">${index + 1}. ${escapeHtml(exercise.display_name)}</p><div class="exercise-dose">${escapeHtml(dose)}</div></div>${instructions}${videoSection}${notes}</article>`;
     }).join('');
 
-    return `<section class="preview-section">${sectionHeading}${sectionCards}</section>`;
+    return `<section class="preview-section" aria-label="${escapeAttribute(sectionHeadingLabel)}">${sectionHeading}${sectionCards}</section>`;
   }).join('');
 
   exerciseListEl.innerHTML = cardsHtml;
@@ -442,10 +468,17 @@ function openEmailDraft() {
 }
 
 function buildProgramExports() {
-  const exportSections = buildSectionsForOutput().map(section => ({
-    ...section,
-    exercises: section.exercises.map(resolveInstructionsForExercise)
-  }));
+  const exportSections = buildSectionsForOutput().map((section) => {
+    const exercisesForSection = section.exercises.map((exercise) => {
+      const resolved = resolveInstructionsForExercise(exercise);
+      return {
+        ...resolved,
+        frequency_override: resolved.frequency_override || '',
+        frequency: shouldShowExerciseFrequency(resolved, section) ? getExerciseFrequency(resolved, section.frequencyLabel) : ''
+      };
+    });
+    return { ...section, exercises: exercisesForSection };
+  });
   const title = programTitleEl?.value.trim() || 'Home Exercise Program';
   const patientName = patientNameEl?.value.trim() || 'Patient';
   const date = formatDate(programDateEl?.value);
@@ -496,10 +529,17 @@ async function copyPlainText() {
 }
 
 function buildSummaryTextForProgram(forEmail) {
-  const exportSections = buildSectionsForOutput().map(section => ({
-    ...section,
-    exercises: section.exercises.map(resolveInstructionsForExercise)
-  }));
+  const exportSections = buildSectionsForOutput().map((section) => {
+    const exercisesForSection = section.exercises.map((exercise) => {
+      const resolved = resolveInstructionsForExercise(exercise);
+      return {
+        ...resolved,
+        frequency_override: resolved.frequency_override || '',
+        frequency: shouldShowExerciseFrequency(resolved, section) ? getExerciseFrequency(resolved, section.frequencyLabel) : ''
+      };
+    });
+    return { ...section, exercises: exercisesForSection };
+  });
 
   return buildSummaryText({
     sections: exportSections,
@@ -592,9 +632,11 @@ function restoreDraftState() {
     if (Array.isArray(payload.programSections) && payload.programSections.length) {
       programSections = payload.programSections.map((section, sectionIndex) => ({
         id: section?.id || `restored-section-${sectionIndex}-${Date.now()}`,
-        name: section?.name || 'Exercises',
-        rawLabel: section?.rawLabel || section?.name || 'Exercises',
-        frequencyLabel: section?.frequencyLabel || '',
+        title: section?.title || section?.name || 'Program',
+        name: section?.title || section?.name || 'Program',
+        rawLabel: section?.rawLabel || section?.title || section?.name || 'Program',
+        frequencyLabel: section?.frequencyLabel || section?.frequency || '',
+        frequency: section?.frequency || section?.frequencyLabel || '',
         notes: section?.notes || '',
         order: Number.isInteger(section?.order) ? section.order : sectionIndex,
         exercises: Array.isArray(section?.exercises)
@@ -608,7 +650,7 @@ function restoreDraftState() {
     if (Array.isArray(payload.exercises)) {
       exercises = payload.exercises.map((exercise, index) => hydrateExercise(exercise, index));
       programSections = exercises.length
-        ? [{ id: 'section-0', name: 'Exercises', rawLabel: 'Exercises', frequencyLabel: '', notes: '', order: 0, exercises }]
+        ? [{ id: 'section-0', title: 'Program', name: 'Program', rawLabel: 'Program', frequencyLabel: 'as prescribed', frequency: 'as prescribed', notes: '', order: 0, exercises }]
         : [];
     }
   } catch {
@@ -638,10 +680,12 @@ function hydrateExercise(exercise, index) {
     display_name: safeExercise.display_name || safeExercise.name || 'Exercise',
     display_title: safeExercise.display_title || safeExercise.display_name || safeExercise.name || '',
     section_id: safeExercise.section_id || 'section-0',
-    section_name: safeExercise.section_name || 'Exercises',
-    section_label: safeExercise.section_label || safeExercise.section_name || 'Exercises',
-    section_frequency_label: safeExercise.section_frequency_label || '',
+    section_name: safeExercise.section_name || 'Program',
+    section_label: safeExercise.section_label || safeExercise.section_name || 'Program',
+    section_frequency_label: safeExercise.section_frequency_label || 'as prescribed',
     section_order: Number.isInteger(safeExercise.section_order) ? safeExercise.section_order : 0,
+    frequency_override: safeExercise.frequency_override || '',
+    frequency: safeExercise.frequency_override || safeExercise.frequency || safeExercise.section_frequency_label || 'as prescribed',
     instructions: Array.isArray(safeExercise.instructions) ? splitInputLines(safeExercise.instructions.join('\n')) : [],
     instruction_source: safeExercise.instruction_source || 'generated',
     videoMode: videoAssignment.videoMode,
@@ -666,7 +710,9 @@ function buildSectionsForOutput() {
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
       .map(section => ({
         ...section,
-        label: section.frequencyLabel ? `${section.name} ${section.frequencyLabel}` : section.rawLabel || section.name || 'Exercises',
+        title: section.title || section.name || section.rawLabel || 'Program',
+        frequencyLabel: section.frequencyLabel || section.frequency || '',
+        label: section.rawLabel || section.title || section.name || 'Program',
         exercises: (section.exercises || []).slice()
       }))
       .filter(section => section.exercises.length);
@@ -676,23 +722,32 @@ function buildSectionsForOutput() {
 
   return [{
     id: 'section-0',
-    name: 'Exercises',
-    rawLabel: 'Exercises',
-    frequencyLabel: '',
+    title: 'Program',
+    name: 'Program',
+    rawLabel: 'Program',
+    frequencyLabel: 'as prescribed',
     notes: '',
     order: 0,
-    label: 'Exercises',
+    label: 'Program',
     exercises: exercises.slice()
   }];
 }
 
-function genericInstructions(name) {
-  return [
-    `Set up for ${name.toLowerCase()} as shown by your physiotherapist.`,
-    'Perform the movement in a slow and controlled way.',
-    'Stay within a comfortable range and stop if symptoms significantly worsen.'
-  ];
+function normalizeFrequencyComparison(value) {
+  return String(value || '').toLowerCase().replace(/\s+/g, ' ').replace(/\s*\/\s*/g, '/').trim();
 }
+
+function getExerciseFrequency(exercise, sectionFrequency) {
+  return String(exercise.frequency_override || exercise.frequency || sectionFrequency || '').trim();
+}
+
+function shouldShowExerciseFrequency(exercise, section) {
+  const sectionFrequency = String(section?.frequencyLabel || '').trim();
+  const exerciseFrequency = getExerciseFrequency(exercise, sectionFrequency);
+  if (!exerciseFrequency) return false;
+  return normalizeFrequencyComparison(exerciseFrequency) !== normalizeFrequencyComparison(sectionFrequency);
+}
+
 
 function normalizeTimeUnit(unit) {
   const value = String(unit || '').toLowerCase();

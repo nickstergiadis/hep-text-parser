@@ -5,13 +5,14 @@ export function shouldShowSearchVideoDisclaimer(exercises = []) {
 }
 
 export function buildDoseString(exercise) {
+  const frequencyValue = exercise.frequencyOverride || exercise.frequency_override || exercise.frequency || '';
   const parts = [];
   if (exercise.sets && exercise.reps) parts.push(`${exercise.sets} sets x ${exercise.reps} reps`);
   else if (exercise.sets && exercise.duration) parts.push(`${exercise.sets} sets x ${exercise.duration}`);
   else if (exercise.duration) parts.push(exercise.duration);
   if (exercise.hold) parts.push(`${exercise.hold} hold`);
   if (exercise.side) parts.push(exercise.side);
-  if (exercise.frequency) parts.push(exercise.frequency);
+  if (frequencyValue) parts.push(frequencyValue);
   return parts.join(' • ');
 }
 
@@ -57,9 +58,13 @@ function buildProgramExportModel({ exercises = [], sections = [], title, patient
         };
       });
 
-      const rawLabel = String(section.label || section.rawLabel || section.name || `Section ${sectionIndex + 1}`).trim();
+      const sectionFrequency = String(section.frequency || section.frequencyLabel || '').trim();
+      const sectionTitle = String(section.title || section.name || section.rawLabel || section.label || `Section ${sectionIndex + 1}`).trim();
+      const rawLabel = String(section.label || section.rawLabel || sectionTitle || `Section ${sectionIndex + 1}`).trim();
       return {
         id: section.id || `section-${sectionIndex}`,
+        title: sectionTitle || `Section ${sectionIndex + 1}`,
+        frequency: sectionFrequency,
         label: rawLabel || `Section ${sectionIndex + 1}`,
         exercises: resolvedExercises
       };
@@ -96,7 +101,7 @@ export function buildSummaryText({ exercises = [], sections = [], title, patient
   const shouldShowSections = program.includeSectionHeadings || program.sections.length > 1;
 
   program.sections.forEach((section) => {
-    if (shouldShowSections) lines.push('', `${section.label}:`);
+    if (shouldShowSections) lines.push('', section.frequency ? `${section.title} — ${section.frequency}` : section.title);
     section.exercises.forEach((exercise, index) => {
       lines.push(`${index + 1}. ${exercise.name}${exercise.dose ? ` — ${exercise.dose}` : ''}`);
       exercise.instructions.forEach(step => lines.push(`   - ${step}`));
@@ -136,7 +141,7 @@ export function buildEmailHtml({ exercises = [], sections = [], title, patientNa
 
   const sectionBlocks = program.sections.map((section) => {
     const sectionHeading = shouldShowSections
-      ? `<p style="margin:0 0 8px 0;"><strong>${escapeHtml(section.label)}</strong></p>`
+      ? `<p style="margin:0 0 8px 0;"><strong>${escapeHtml(section.frequency ? `${section.title} — ${section.frequency}` : section.title)}</strong></p>`
       : '';
 
     const exerciseItems = section.exercises.map((exercise, index) => {

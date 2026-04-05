@@ -255,14 +255,21 @@ a:focus-visible {
 }
 
 .preview-section + .preview-section {
-  margin-top: 14px;
-  padding-top: 8px;
+  margin-top: 20px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
 }
 
 .preview-section-header h3 {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
+}
+
+.preview-section-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 700;
 }
 
 .exercise-name {
