@@ -31,7 +31,7 @@ test('sample load lines map to canonical exercises', () => {
   );
 });
 
-test('smoke: parse -> video assignment -> export remains whitelist-only and deterministic', () => {
+test('smoke: parse -> video assignment -> export emits durable search links for known exercises', () => {
   const parsed = parseProgramInput('bridge 3x12\nwall sit 3x30 sec');
   const built = parsed.sections[0].lines.map((line) => {
     const matched = matchExerciseToCanonical(line, exercises);
@@ -64,7 +64,9 @@ test('smoke: parse -> video assignment -> export remains whitelist-only and dete
     fallbackMessage: VIDEO_MATCHING_CONFIG.fallback.message
   });
 
-  assert.match(text, /Video currently unavailable\./);
+    assert.match(text, /https:\/\/www\.youtube\.com\/results\?search_query=glute%20bridge%20exercise/);
+    assert.match(text, /https:\/\/www\.youtube\.com\/results\?search_query=wall%20sit%20exercise/);
+  assert.doesNotMatch(text, /youtube\.com\/watch\?v=/);
   assert.doesNotMatch(text, /Search results may vary\./);
 });
 
