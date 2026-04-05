@@ -106,6 +106,65 @@ test('copy summary output is deterministic and includes fallback text', () => {
   assert.match(summary, /Video currently unavailable\./);
 });
 
+test('section-based summary shows section frequency once by default', () => {
+  const summary = buildSummaryText({
+    sections: [{
+      title: 'Daily Mobility',
+      frequency: '1x/day',
+      exercises: [{
+        display_name: 'Chin Tuck',
+        sets: '2',
+        reps: '10',
+        duration: '',
+        hold: '3 sec',
+        side: '',
+        frequency: '',
+        instructions: ['Keep your neck long and tucked.'],
+        video_links: [],
+        video: { message: VIDEO_MATCHING_CONFIG.fallback.message }
+      }]
+    }],
+    title: 'Home Exercise Program',
+    patientName: 'Sample Patient',
+    date: '2026-03-20',
+    fallbackMessage: VIDEO_MATCHING_CONFIG.fallback.message,
+    includeSectionHeadings: true
+  });
+
+  assert.match(summary, /Daily Mobility — 1x\/day/);
+  assert.doesNotMatch(summary, /1\. Chin Tuck — .*1x\/day/);
+});
+
+test('exercise-level frequency override appears in summary when provided', () => {
+  const summary = buildSummaryText({
+    sections: [{
+      title: 'Strength',
+      frequency: '3x/week',
+      exercises: [{
+        display_name: 'Row',
+        sets: '3',
+        reps: '12',
+        duration: '',
+        hold: '',
+        side: '',
+        frequency_override: 'daily',
+        frequency: 'daily',
+        instructions: ['Pull elbows back with control.'],
+        video_links: [],
+        video: { message: VIDEO_MATCHING_CONFIG.fallback.message }
+      }]
+    }],
+    title: 'Home Exercise Program',
+    patientName: 'Sample Patient',
+    date: '2026-03-20',
+    fallbackMessage: VIDEO_MATCHING_CONFIG.fallback.message,
+    includeSectionHeadings: true
+  });
+
+  assert.match(summary, /Strength — 3x\/week/);
+  assert.match(summary, /1\. Row — 3 sets x 12 reps • daily/);
+});
+
 test('summary output upgrades weak generated instructions via templates', () => {
   const summary = buildSummaryText({
     exercises: [{
@@ -405,9 +464,9 @@ test('plain text export renders multi-section programs in order', () => {
     fallbackMessage: VIDEO_MATCHING_CONFIG.fallback.message
   });
 
-  assert.match(text, /Daily Mobility:/);
-  assert.match(text, /Strength 3-4x\/week:/);
-  assert.ok(text.indexOf('Daily Mobility:') < text.indexOf('Strength 3-4x/week:'));
+  assert.match(text, /Daily Mobility/);
+  assert.match(text, /Strength 3-4x\/week/);
+  assert.ok(text.indexOf('Daily Mobility') < text.indexOf('Strength 3-4x/week'));
 });
 
 test('email html export renders section headings for combined programs', () => {
