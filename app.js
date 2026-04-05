@@ -7,6 +7,7 @@ import {
 } from './src/video/matcher.js';
 import { resolveExerciseVideoAssignment } from './src/app/exercise-video.js';
 import { resolveExerciseInstructions } from './src/app/instructions.js';
+import { buildExerciseLookupContext } from './src/app/exercise-lookup.js';
 import { buildDoseString, buildEmailDraftHref, buildEmailHtml, buildPlainTextExport, buildSummaryText } from './src/app/output.js';
 import { parseProgramInput } from './src/app/parser.js';
 import { initTheme } from './src/app/theme.js';
@@ -207,7 +208,8 @@ function generateProgram() {
         order: section.order ?? sectionIndex
       }));
 
-    return {
+
+  return {
       id: sectionId,
       name: section.name || 'Exercises',
       rawLabel: section.rawLabel || section.name || 'Exercises',
@@ -235,9 +237,10 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
 
   const canonicalMatch = matchExerciseToCanonical(line, canonicalExerciseLibrary);
   const canonical = canonicalMatch.canonical;
-  const extractedName = titleCase(guessExerciseName(line));
+  const lookupContext = buildExerciseLookupContext(line);
+  const extractedName = titleCase(lookupContext.normalizedLookup || guessExerciseName(line));
   const displayName = canonical?.canonical_name || extractedName || 'Exercise';
-  const normalizedCanonicalName = normalizeExerciseName(canonical?.canonical_name || extractedName);
+  const normalizedCanonicalName = normalizeExerciseName(canonical?.canonical_name || lookupContext.normalizedLookup || extractedName);
   const canonicalName = isUsefulExerciseName(normalizedCanonicalName) ? normalizedCanonicalName : '';
   const videoAssignment = resolveExerciseVideoAssignment({
     canonicalExerciseId: canonical?.exercise_id || null,
@@ -245,7 +248,7 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     whitelist: approvedVideoWhitelist
   });
 
-  let notes = line;
+  let notes = lookupContext.modifierText || line;
   if (setsDurationMatch) notes = removeText(notes, setsDurationMatch[0]);
   else if (setsRepsMatch) notes = removeText(notes, setsRepsMatch[0]);
   if (holdMatch) notes = removeText(notes, holdMatch[0]);
@@ -274,15 +277,27 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     displayName,
     rawInput: line,
     aliases: canonical?.aliases || [],
-    existingInstructions: canonical?.instructions_short ? [canonical.instructions_short] : genericInstructions(displayName),
+    existingInstructions: canonical?.instructions_short ? [canonical.instructions_short] : [],
     instructionSource: 'generated'
   });
+
+  if (resolvedInstructions.instructionSource === 'fallback') {
+    console.warn('[HEP] Unmatched exercise instruction template', {
+      rawInput: line,
+      normalizedLookup: lookupContext.normalizedLookup,
+      canonicalLookupKey: lookupContext.canonicalLookupKey,
+      canonicalExerciseId: canonical?.exercise_id || null,
+      matchedCanonicalName: canonical?.canonical_name || null
+    });
+  }
 
   return {
     id: `ex-${index}-${Date.now()}`,
     raw_input: line,
     name: extractedName,
     display_name: displayName,
+    canonical_lookup_key: lookupContext.canonicalLookupKey,
+    modifiers: lookupContext.modifiers,
     canonicalName,
     canonical_exercise_id: canonical?.exercise_id || null,
     canonical_aliases: canonical?.aliases || [],
@@ -674,13 +689,6 @@ function buildSectionsForOutput() {
   }];
 }
 
-function genericInstructions(name) {
-  return [
-    `Set up for ${name.toLowerCase()} as shown by your physiotherapist.`,
-    'Perform the movement in a slow and controlled way.',
-    'Stay within a comfortable range and stop if symptoms significantly worsen.'
-  ];
-}
 
 function normalizeTimeUnit(unit) {
   const value = String(unit || '').toLowerCase();
