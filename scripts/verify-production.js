@@ -116,8 +116,8 @@ function checkWhitelistIntegrity(exercises, whitelist) {
   });
 }
 
-function checkWhitelistOnlySmoke(exercises, whitelist) {
-  const sampleInput = 'bridge 3x12\nwall sit 3x30 sec';
+function checkVideoSearchSmoke(exercises, whitelist) {
+  const sampleInput = 'bridge 3x12\nwall sit 3x30 sec\ncustom zipper drill';
   const parsed = parseProgramInput(sampleInput);
   const sampleExercises = parsed.sections[0].lines.map((line) => {
     const matched = matchExerciseToCanonical(line, exercises);
@@ -146,9 +146,18 @@ function checkWhitelistOnlySmoke(exercises, whitelist) {
     fail('Smoke check failed: parse pipeline produced no exercises.');
   }
 
-  const wallSit = sampleExercises.find(ex => ex.display_name.toLowerCase().includes('wall sit'));
-  if (!wallSit || wallSit.videoMode !== 'none' || wallSit.video_links.length !== 0) {
-    fail('Smoke check failed: non-whitelisted exercise did not resolve to deterministic fallback.');
+  const knownExercises = sampleExercises.filter(ex => ['bridge', 'wall sit'].some(name => ex.display_name.toLowerCase().includes(name)));
+  if (knownExercises.some(ex => ex.videoMode !== 'search' || ex.video_links.length !== 1)) {
+    fail('Smoke check failed: known exercises did not resolve to search links.');
+  }
+
+  if (knownExercises.some(ex => ex.video_links.some(url => /youtube\.com\/watch\?v=/i.test(url)))) {
+    fail('Smoke check failed: known exercises still default to fragile watch URLs.');
+  }
+
+  const unknown = sampleExercises.find(ex => ex.display_name.toLowerCase().includes('custom zipper drill'));
+  if (!unknown || unknown.videoMode !== 'none' || unknown.video_links.length !== 0) {
+    fail('Smoke check failed: unknown exercise did not resolve to fallback mode.');
   }
 
   const exportText = buildPlainTextExport({
@@ -161,7 +170,7 @@ function checkWhitelistOnlySmoke(exercises, whitelist) {
   });
 
   if (!exportText.includes(VIDEO_MATCHING_CONFIG.fallback.message)) {
-    fail('Smoke check failed: export output missing deterministic fallback text.');
+    fail('Smoke check failed: export output missing deterministic fallback text for unknown exercises.');
   }
   if (exportText.includes('Search results may vary')) {
     fail('Smoke check failed: deprecated search disclaimer still appears in export output.');
@@ -173,6 +182,6 @@ checkHtmlIds();
 const { exercises, whitelist } = loadRuntimeData();
 checkExerciseSchema(exercises);
 checkWhitelistIntegrity(exercises, whitelist);
-checkWhitelistOnlySmoke(exercises, whitelist);
+checkVideoSearchSmoke(exercises, whitelist);
 
 console.log('Production verification passed.');

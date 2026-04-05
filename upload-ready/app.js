@@ -7,6 +7,7 @@ import {
 } from './src/video/matcher.js';
 import { resolveExerciseVideoAssignment } from './src/app/exercise-video.js';
 import { resolveExerciseInstructions } from './src/app/instructions.js';
+import { buildExerciseLookupContext } from './src/app/exercise-lookup.js';
 import { buildDoseString, buildEmailDraftHref, buildEmailHtml, buildPlainTextExport, buildSummaryText } from './src/app/output.js';
 import { parseProgramInput } from './src/app/parser.js';
 import { initTheme } from './src/app/theme.js';
@@ -235,17 +236,20 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
 
   const canonicalMatch = matchExerciseToCanonical(line, canonicalExerciseLibrary);
   const canonical = canonicalMatch.canonical;
-  const extractedName = titleCase(guessExerciseName(line));
+  const lookupContext = buildExerciseLookupContext(line);
+  const extractedName = titleCase(lookupContext.normalizedLookup || guessExerciseName(line));
   const displayName = canonical?.canonical_name || extractedName || 'Exercise';
-  const normalizedCanonicalName = normalizeExerciseName(canonical?.canonical_name || extractedName);
+  const normalizedCanonicalName = normalizeExerciseName(canonical?.canonical_name || lookupContext.normalizedLookup || extractedName);
   const canonicalName = isUsefulExerciseName(normalizedCanonicalName) ? normalizedCanonicalName : '';
   const videoAssignment = resolveExerciseVideoAssignment({
     canonicalExerciseId: canonical?.exercise_id || null,
-    exerciseName: canonical?.canonical_name || extractedName,
+    canonicalExerciseName: canonical?.canonical_name || '',
+    canonicalLookupKey: lookupContext.canonicalLookupKey,
+    exerciseName: lookupContext.displayTitle || canonical?.canonical_name || extractedName,
     whitelist: approvedVideoWhitelist
   });
 
-  let notes = line;
+  let notes = lookupContext.modifierText || line;
   if (setsDurationMatch) notes = removeText(notes, setsDurationMatch[0]);
   else if (setsRepsMatch) notes = removeText(notes, setsRepsMatch[0]);
   if (holdMatch) notes = removeText(notes, holdMatch[0]);
@@ -283,6 +287,9 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     raw_input: line,
     name: extractedName,
     display_name: displayName,
+    display_title: lookupContext.displayTitle,
+    canonical_lookup_key: lookupContext.canonicalLookupKey,
+    modifiers: lookupContext.modifiers,
     canonicalName,
     canonical_exercise_id: canonical?.exercise_id || null,
     canonical_aliases: canonical?.aliases || [],
@@ -306,6 +313,7 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     videoLabel: videoAssignment.videoLabel,
     videoUrl: videoAssignment.videoUrl,
     videoOverrideUrl: videoAssignment.videoOverrideUrl,
+    videoSearchQuery: videoAssignment.videoSearchQuery,
     video_links: videoAssignment.video_links,
     video: videoAssignment.video
   };
@@ -616,7 +624,9 @@ function hydrateExercise(exercise, index) {
   const canonicalExerciseId = safeExercise.canonical_exercise_id || null;
   const videoAssignment = resolveExerciseVideoAssignment({
     canonicalExerciseId,
-    exerciseName: safeExercise.canonicalName || safeExercise.display_name || safeExercise.name || '',
+    canonicalExerciseName: safeExercise.canonicalName || safeExercise.display_name || safeExercise.name || '',
+    canonicalLookupKey: safeExercise.canonical_lookup_key || '',
+    exerciseName: safeExercise.display_title || safeExercise.display_name || safeExercise.name || '',
     whitelist: approvedVideoWhitelist,
     legacyVideoUrl: safeExercise.videoUrl || safeExercise.videoOverrideUrl || (safeExercise.video_links || [])[0] || '',
     legacyVideoSource: safeExercise.videoSource || safeExercise.videoMode || ''
@@ -626,6 +636,7 @@ function hydrateExercise(exercise, index) {
     id: safeExercise.id || `restored-${index}-${Date.now()}`,
     canonical_exercise_id: canonicalExerciseId,
     display_name: safeExercise.display_name || safeExercise.name || 'Exercise',
+    display_title: safeExercise.display_title || safeExercise.display_name || safeExercise.name || '',
     section_id: safeExercise.section_id || 'section-0',
     section_name: safeExercise.section_name || 'Exercises',
     section_label: safeExercise.section_label || safeExercise.section_name || 'Exercises',
@@ -638,6 +649,7 @@ function hydrateExercise(exercise, index) {
     videoLabel: videoAssignment.videoLabel,
     videoUrl: videoAssignment.videoUrl,
     videoOverrideUrl: videoAssignment.videoOverrideUrl,
+    videoSearchQuery: videoAssignment.videoSearchQuery,
     video_links: videoAssignment.video_links,
     video: videoAssignment.video
   };
