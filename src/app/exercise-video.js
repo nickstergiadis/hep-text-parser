@@ -1,47 +1,62 @@
 import {
   buildFallbackVideo,
-  isValidVideoUrl,
-  resolveWhitelistedVideo
+  isUsefulExerciseName,
+  normalizeExerciseName
 } from '../video/matcher.js';
+import { getCanonicalSearchNameFromLookupKey, isKnownCanonicalLookupKey, normalizeLookupText } from './exercise-lookup.js';
 
-function isLegacyCuratedSource(source) {
-  const normalized = String(source || '').trim().toLowerCase();
-  return normalized === 'curated' || normalized === 'whitelist' || normalized === 'verified';
+function resolveCanonicalSearchName({ canonicalExerciseId, canonicalExerciseName = '', canonicalLookupKey = '', exerciseName = '' }) {
+  if (isKnownCanonicalLookupKey(canonicalLookupKey)) {
+    return getCanonicalSearchNameFromLookupKey(canonicalLookupKey);
+  }
+
+  if (!canonicalExerciseId) return '';
+
+  const canonicalName = normalizeExerciseName(canonicalExerciseName || exerciseName);
+  if (isUsefulExerciseName(canonicalName)) return canonicalName;
+
+  return '';
+}
+
+
+function buildSearchLink(searchName = '') {
+  const normalized = normalizeLookupText(searchName);
+  if (!normalized) return { query: '', url: '' };
+
+  const query = `${normalized} exercise`;
+  return {
+    query,
+    url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
+  };
 }
 
 export function resolveExerciseVideoAssignment({
   canonicalExerciseId,
+  canonicalExerciseName = '',
+  canonicalLookupKey = '',
   exerciseName = '',
   whitelist,
   legacyVideoUrl = '',
   legacyVideoSource = ''
 }) {
   const fallbackVideo = buildFallbackVideo(canonicalExerciseId || null);
-  const approvedVideo = canonicalExerciseId ? resolveWhitelistedVideo(canonicalExerciseId, whitelist) : null;
-  const approvedUrl = String(approvedVideo?.url || '').trim();
-  const usableApprovedUrl = isValidVideoUrl(approvedUrl) ? approvedUrl : '';
+  const resolvedSearchName = resolveCanonicalSearchName({
+    canonicalExerciseId,
+    canonicalExerciseName,
+    canonicalLookupKey,
+    exerciseName
+  });
+  const { query: videoSearchQuery, url: videoSearchUrl } = buildSearchLink(resolvedSearchName);
 
-  if (approvedVideo && usableApprovedUrl) {
+  if (videoSearchUrl && videoSearchQuery) {
     return {
-      videoMode: 'whitelist',
-      videoSource: 'curated',
+      videoMode: 'search',
+      videoSource: 'search',
       videoLabel: 'Watch video',
-      videoUrl: usableApprovedUrl,
-      video_links: [usableApprovedUrl],
-      videoOverrideUrl: usableApprovedUrl,
-      video: approvedVideo
-    };
-  }
-
-  const legacyApprovedUrl = String(legacyVideoUrl || '').trim();
-  if (legacyApprovedUrl && isLegacyCuratedSource(legacyVideoSource) && isValidVideoUrl(legacyApprovedUrl)) {
-    return {
-      videoMode: 'whitelist',
-      videoSource: 'curated',
-      videoLabel: 'Watch video',
-      videoUrl: legacyApprovedUrl,
-      video_links: [legacyApprovedUrl],
-      videoOverrideUrl: legacyApprovedUrl,
+      videoUrl: videoSearchUrl,
+      video_links: [videoSearchUrl],
+      videoOverrideUrl: videoSearchUrl,
+      videoSearchQuery,
       video: fallbackVideo
     };
   }
@@ -53,6 +68,7 @@ export function resolveExerciseVideoAssignment({
     videoUrl: '',
     video_links: [],
     videoOverrideUrl: '',
+    videoSearchQuery: '',
     video: fallbackVideo
   };
 }

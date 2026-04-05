@@ -244,7 +244,9 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
   const canonicalName = isUsefulExerciseName(normalizedCanonicalName) ? normalizedCanonicalName : '';
   const videoAssignment = resolveExerciseVideoAssignment({
     canonicalExerciseId: canonical?.exercise_id || null,
-    exerciseName: canonical?.canonical_name || extractedName,
+    canonicalExerciseName: canonical?.canonical_name || '',
+    canonicalLookupKey: lookupContext.canonicalLookupKey,
+    exerciseName: lookupContext.displayTitle || canonical?.canonical_name || extractedName,
     whitelist: approvedVideoWhitelist
   });
 
@@ -296,6 +298,7 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     raw_input: line,
     name: extractedName,
     display_name: displayName,
+    display_title: lookupContext.displayTitle,
     canonical_lookup_key: lookupContext.canonicalLookupKey,
     modifiers: lookupContext.modifiers,
     canonicalName,
@@ -321,6 +324,7 @@ function buildExerciseObject(line, frequency, index, sectionMeta = {}) {
     videoLabel: videoAssignment.videoLabel,
     videoUrl: videoAssignment.videoUrl,
     videoOverrideUrl: videoAssignment.videoOverrideUrl,
+    videoSearchQuery: videoAssignment.videoSearchQuery,
     video_links: videoAssignment.video_links,
     video: videoAssignment.video
   };
@@ -631,7 +635,9 @@ function hydrateExercise(exercise, index) {
   const canonicalExerciseId = safeExercise.canonical_exercise_id || null;
   const videoAssignment = resolveExerciseVideoAssignment({
     canonicalExerciseId,
-    exerciseName: safeExercise.canonicalName || safeExercise.display_name || safeExercise.name || '',
+    canonicalExerciseName: safeExercise.canonicalName || safeExercise.display_name || safeExercise.name || '',
+    canonicalLookupKey: safeExercise.canonical_lookup_key || '',
+    exerciseName: safeExercise.display_title || safeExercise.display_name || safeExercise.name || '',
     whitelist: approvedVideoWhitelist,
     legacyVideoUrl: safeExercise.videoUrl || safeExercise.videoOverrideUrl || (safeExercise.video_links || [])[0] || '',
     legacyVideoSource: safeExercise.videoSource || safeExercise.videoMode || ''
@@ -641,6 +647,7 @@ function hydrateExercise(exercise, index) {
     id: safeExercise.id || `restored-${index}-${Date.now()}`,
     canonical_exercise_id: canonicalExerciseId,
     display_name: safeExercise.display_name || safeExercise.name || 'Exercise',
+    display_title: safeExercise.display_title || safeExercise.display_name || safeExercise.name || '',
     section_id: safeExercise.section_id || 'section-0',
     section_name: safeExercise.section_name || 'Exercises',
     section_label: safeExercise.section_label || safeExercise.section_name || 'Exercises',
@@ -653,6 +660,7 @@ function hydrateExercise(exercise, index) {
     videoLabel: videoAssignment.videoLabel,
     videoUrl: videoAssignment.videoUrl,
     videoOverrideUrl: videoAssignment.videoOverrideUrl,
+    videoSearchQuery: videoAssignment.videoSearchQuery,
     video_links: videoAssignment.video_links,
     video: videoAssignment.video
   };

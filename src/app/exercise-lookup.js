@@ -36,6 +36,10 @@ const EXERCISE_ALIASES = [
       'wrist flexion active range of motion',
       'active wrist flexion'
     ]
+  },
+  {
+    canonicalKey: 'single_leg_stance',
+    aliases: ['single leg stance', 'single-leg stance', 'sls']
   }
 ];
 
@@ -48,6 +52,7 @@ const ALIAS_ENTRIES = EXERCISE_ALIASES.flatMap(group =>
 ).sort((a, b) => b.normalizedAlias.length - a.normalizedAlias.length);
 
 const ALIAS_BY_NORMALIZED = new Map(ALIAS_ENTRIES.map(entry => [entry.normalizedAlias, entry.canonicalKey]));
+const CANONICAL_SEARCH_NAME_BY_KEY = new Map(EXERCISE_ALIASES.map(group => [group.canonicalKey, group.aliases[0]]));
 
 export function normalizeLookupText(value) {
   let normalized = String(value || '').toLowerCase();
@@ -75,6 +80,16 @@ export function resolveCanonicalExerciseKey(value) {
   if (prefixed) return prefixed.canonicalKey;
 
   return normalized.replace(/\s+/g, '_');
+}
+
+export function isKnownCanonicalLookupKey(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  return CANONICAL_SEARCH_NAME_BY_KEY.has(normalized);
+}
+
+export function getCanonicalSearchNameFromLookupKey(value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  return CANONICAL_SEARCH_NAME_BY_KEY.get(normalized) || '';
 }
 
 export function buildExerciseLookupContext(rawName) {
