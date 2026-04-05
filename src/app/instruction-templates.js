@@ -1,11 +1,39 @@
+import { normalizeLookupText, resolveCanonicalExerciseKey } from './exercise-lookup.js';
+
 const TEMPLATE_DEFINITIONS = [
   {
     canonicalKey: 'bridge',
     aliases: ['bridge', 'glute bridge', 'bridging'],
     instructions: [
-      'Lie on your back with your knees bent and feet flat.',
-      'Tighten your stomach and glutes, then lift your hips.',
-      'Lower slowly back down.'
+      'Lie on your back with your knees bent and feet flat about hip-width apart.',
+      'Tighten your glutes and abdominals, then lift your hips until your trunk and thighs are roughly in line.',
+      'Keep your knees tracking forward and avoid arching your low back at the top.',
+      'Lower with control and stop if pain rises beyond a tolerable effort.'
+    ]
+  },
+
+  {
+    canonicalKey: 'wrist_extensor_stretch',
+    aliases: [
+      'wrist extensor stretch',
+      'wrist extensor stretch elbow extended',
+      'wrist extensor stretch elbow fully extended'
+    ],
+    instructions: [
+      'Extend your elbow with your palm facing down.',
+      'Use your other hand to gently bend your wrist downward until you feel a stretch along the top of your forearm.',
+      'Hold the stretch without bouncing and keep your shoulder relaxed.',
+      'Ease off if symptoms increase beyond a tolerable stretch.'
+    ]
+  },
+  {
+    canonicalKey: 'wrist_flexion_arom',
+    aliases: ['wrist flexion arom', 'wrist flexion active rom', 'active wrist flexion'],
+    instructions: [
+      'Rest your forearm on a table or armrest with your hand free to move.',
+      'Slowly bend your wrist forward through a comfortable range.',
+      'Return to the starting position with control while keeping your forearm relaxed.',
+      'Do not force end range, especially if symptoms are increasing.'
     ]
   },
   {
@@ -299,12 +327,7 @@ const TEMPLATE_DEFINITIONS = [
 ];
 
 function normalizeInstructionName(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizeLookupText(value);
 }
 
 const TEMPLATE_BY_CANONICAL_KEY = new Map();
@@ -320,6 +343,11 @@ for (const template of TEMPLATE_DEFINITIONS) {
 function findTemplateKeyByCandidate(candidate) {
   const normalized = normalizeInstructionName(candidate);
   if (!normalized) return null;
+
+  const canonicalFromAlias = resolveCanonicalExerciseKey(normalized);
+  if (canonicalFromAlias && TEMPLATE_BY_CANONICAL_KEY.has(normalizeInstructionName(canonicalFromAlias))) {
+    return TEMPLATE_BY_CANONICAL_KEY.get(normalizeInstructionName(canonicalFromAlias)).canonicalKey;
+  }
 
   if (TEMPLATE_BY_CANONICAL_KEY.has(normalized)) {
     return TEMPLATE_BY_CANONICAL_KEY.get(normalized).canonicalKey;

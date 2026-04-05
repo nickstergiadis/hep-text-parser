@@ -13,7 +13,7 @@ test('canonical exercise gets patient-friendly template', () => {
   });
 
   assert.equal(result.instructionSource, 'template');
-  assert.equal(result.instructions.length, 3);
+  assert.ok(result.instructions.length >= 3);
   assert.match(result.instructions[0], /lie on your back/i);
 });
 
@@ -74,6 +74,46 @@ test('unknown exercise falls back safely', () => {
   });
 
   assert.equal(result.instructionSource, 'fallback');
-  assert.equal(result.instructions.length, 3);
-  assert.match(result.instructions[0], /set up for unknown drill/i);
+  assert.ok(result.instructions.length >= 3);
+  assert.match(result.instructions[0], /custom exercise: specific instructions not available in library/i);
+});
+
+
+test('wrist extensor stretch resolves to specific template even with parenthetical note', () => {
+  const result = resolveExerciseInstructions({
+    canonicalName: 'Wrist Extensor Stretch',
+    displayName: 'Wrist Extensor Stretch (elbow fully extended)',
+    rawInput: 'Wrist Extensor Stretch (elbow fully extended) 3x30 sec',
+    existingInstructions: [],
+    instructionSource: 'generated'
+  });
+
+  assert.equal(result.instructionSource, 'template');
+  assert.match(result.instructions.join(' '), /top of your forearm/i);
+});
+
+test('wrist flexion active rom resolves to wrist flexion arom template', () => {
+  const result = resolveExerciseInstructions({
+    canonicalName: 'Wrist Flexion Active ROM',
+    displayName: 'Wrist Flexion Active ROM',
+    rawInput: 'Wrist Flexion Active ROM 2x10',
+    existingInstructions: [],
+    instructionSource: 'generated'
+  });
+
+  assert.equal(result.instructionSource, 'template');
+  assert.match(result.instructions.join(' '), /bend your wrist forward/i);
+});
+
+test('bridge with modifier still resolves to bridge template', () => {
+  const result = resolveExerciseInstructions({
+    canonicalName: 'Bridge with band',
+    displayName: 'Bridge with band',
+    rawInput: 'Bridge with band 3x12',
+    existingInstructions: [],
+    instructionSource: 'generated'
+  });
+
+  assert.equal(result.instructionSource, 'template');
+  assert.match(result.instructions.join(' '), /lift your hips/i);
 });
