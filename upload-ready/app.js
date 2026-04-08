@@ -302,6 +302,7 @@ function buildExerciseObject(line, sectionFrequency, index, sectionMeta = {}) {
     raw_input: line,
     name: extractedName,
     display_name: displayName,
+    display_title: lookupContext.displayTitle,
     canonical_lookup_key: lookupContext.canonicalLookupKey,
     modifiers: lookupContext.modifiers,
     canonicalName,
@@ -409,7 +410,7 @@ function renderPreview() {
       const resolvedExercise = resolveInstructionsForExercise(exercise);
       const dose = buildDoseString({
         ...exercise,
-        frequency: shouldShowExerciseFrequency(exercise, section) ? getExerciseFrequency(exercise, section.frequencyLabel) : ''
+        frequency: shouldShowExerciseFrequency(exercise, section, showSectionHeaders) ? getExerciseFrequency(exercise, section.frequencyLabel) : ''
       });
       const instructions = `<ol class="instructions-list">${resolvedExercise.instructions.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ol>`;
       const safeVideoUrl = String(exercise.videoUrl || '').trim();
@@ -468,13 +469,15 @@ function openEmailDraft() {
 }
 
 function buildProgramExports() {
-  const exportSections = buildSectionsForOutput().map((section) => {
+  const exportSectionsSource = buildSectionsForOutput();
+  const includeSectionHeadings = hasExplicitSections || exportSectionsSource.length > 1;
+  const exportSections = exportSectionsSource.map((section) => {
     const exercisesForSection = section.exercises.map((exercise) => {
       const resolved = resolveInstructionsForExercise(exercise);
       return {
         ...resolved,
         frequency_override: resolved.frequency_override || '',
-        frequency: shouldShowExerciseFrequency(resolved, section) ? getExerciseFrequency(resolved, section.frequencyLabel) : ''
+        frequency: shouldShowExerciseFrequency(resolved, section, includeSectionHeadings) ? getExerciseFrequency(resolved, section.frequencyLabel) : ''
       };
     });
     return { ...section, exercises: exercisesForSection };
@@ -485,8 +488,8 @@ function buildProgramExports() {
   const introText = introTextEl?.value.trim() || '';
   const fallbackMessage = VIDEO_MATCHING_CONFIG.fallback.message;
   return {
-    plainText: buildPlainTextExport({ sections: exportSections, title, patientName, date, introText, fallbackMessage, includeSectionHeadings: hasExplicitSections || exportSections.length > 1 }),
-    emailHtml: buildEmailHtml({ sections: exportSections, title, patientName, date, introText, fallbackMessage, includeSectionHeadings: hasExplicitSections || exportSections.length > 1 })
+    plainText: buildPlainTextExport({ sections: exportSections, title, patientName, date, introText, fallbackMessage, includeSectionHeadings }),
+    emailHtml: buildEmailHtml({ sections: exportSections, title, patientName, date, introText, fallbackMessage, includeSectionHeadings })
   };
 }
 
@@ -529,13 +532,15 @@ async function copyPlainText() {
 }
 
 function buildSummaryTextForProgram(forEmail) {
-  const exportSections = buildSectionsForOutput().map((section) => {
+  const exportSectionsSource = buildSectionsForOutput();
+  const includeSectionHeadings = hasExplicitSections || exportSectionsSource.length > 1;
+  const exportSections = exportSectionsSource.map((section) => {
     const exercisesForSection = section.exercises.map((exercise) => {
       const resolved = resolveInstructionsForExercise(exercise);
       return {
         ...resolved,
         frequency_override: resolved.frequency_override || '',
-        frequency: shouldShowExerciseFrequency(resolved, section) ? getExerciseFrequency(resolved, section.frequencyLabel) : ''
+        frequency: shouldShowExerciseFrequency(resolved, section, includeSectionHeadings) ? getExerciseFrequency(resolved, section.frequencyLabel) : ''
       };
     });
     return { ...section, exercises: exercisesForSection };
@@ -548,7 +553,7 @@ function buildSummaryTextForProgram(forEmail) {
     date: formatDate(programDateEl?.value),
     introText: introTextEl?.value.trim() || '',
     fallbackMessage: VIDEO_MATCHING_CONFIG.fallback.message,
-    includeSectionHeadings: hasExplicitSections || exportSections.length > 1,
+    includeSectionHeadings,
     forEmail
   });
 }
@@ -741,10 +746,11 @@ function getExerciseFrequency(exercise, sectionFrequency) {
   return String(exercise.frequency_override || exercise.frequency || sectionFrequency || '').trim();
 }
 
-function shouldShowExerciseFrequency(exercise, section) {
+function shouldShowExerciseFrequency(exercise, section, sectionHeadingVisible = true) {
   const sectionFrequency = String(section?.frequencyLabel || '').trim();
   const exerciseFrequency = getExerciseFrequency(exercise, sectionFrequency);
   if (!exerciseFrequency) return false;
+  if (!sectionHeadingVisible) return true;
   return normalizeFrequencyComparison(exerciseFrequency) !== normalizeFrequencyComparison(sectionFrequency);
 }
 
