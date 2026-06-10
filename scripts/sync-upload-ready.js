@@ -12,6 +12,7 @@ const RUNTIME_FILES = [
   'data/video_whitelist.json',
   'src/video/config.js',
   'src/video/matcher.js',
+  'src/app/exercise-lookup.js',
   'src/app/exercise-video.js',
   'src/app/parser.js',
   'src/app/output.js',

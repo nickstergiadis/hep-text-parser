@@ -11,7 +11,6 @@ function assignFromName(name, overrides = {}) {
     canonicalExerciseName: overrides.canonicalExerciseName ?? lookup.normalizedLookup,
     canonicalLookupKey: lookup.canonicalLookupKey,
     exerciseName: lookup.displayTitle,
-    whitelist: [],
     ...overrides
   });
 }
@@ -24,7 +23,7 @@ test('Bridge resolves to durable YouTube search url', () => {
 
   assert.equal(result.videoMode, 'search');
   assert.equal(result.videoSource, 'search');
-  assert.equal(result.videoLabel, 'Watch video');
+  assert.equal(result.videoLabel, 'Search for video');
   assert.equal(result.video_links.length, 1);
   assert.equal(result.video_links[0], 'https://www.youtube.com/results?search_query=bridge%20exercise');
   assert.equal(result.videoSearchQuery, 'bridge exercise');
@@ -69,15 +68,12 @@ test('unknown unmatched custom exercise shows unavailable fallback', () => {
   assert.equal(result.video.message, VIDEO_MATCHING_CONFIG.fallback.message);
 });
 
-test('legacy direct watch links are ignored by default', () => {
+test('unrecognized exercise name returns none mode', () => {
   const result = resolveExerciseVideoAssignment({
     canonicalExerciseId: null,
     canonicalExerciseName: '',
     canonicalLookupKey: '',
-    exerciseName: 'Bird Dog',
-    whitelist: [],
-    legacyVideoUrl: 'https://www.youtube.com/watch?v=legacy123',
-    legacyVideoSource: 'curated'
+    exerciseName: 'Bird Dog'
   });
 
   assert.equal(result.videoMode, 'none');

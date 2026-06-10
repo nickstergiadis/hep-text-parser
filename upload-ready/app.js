@@ -302,6 +302,7 @@ function buildExerciseObject(line, sectionFrequency, index, sectionMeta = {}) {
     raw_input: line,
     name: extractedName,
     display_name: displayName,
+    display_title: lookupContext.displayTitle,
     canonical_lookup_key: lookupContext.canonicalLookupKey,
     modifiers: lookupContext.modifiers,
     canonicalName,
@@ -413,7 +414,7 @@ function renderPreview() {
       });
       const instructions = `<ol class="instructions-list">${resolvedExercise.instructions.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ol>`;
       const safeVideoUrl = String(exercise.videoUrl || '').trim();
-      const videoLabel = exercise.videoLabel || 'Watch video';
+      const videoLabel = exercise.videoLabel || 'Search for video';
       const videoSection = safeVideoUrl
         ? `<div class="video-links"><strong>Instructional videos:</strong><ul><li><a href="${escapeAttribute(safeVideoUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(videoLabel)}</a></li></ul></div>`
         : `<div class="video-links"><strong>Instructional videos:</strong> ${escapeHtml(exercise.video?.message || VIDEO_MATCHING_CONFIG.fallback.message)}</div>`;
