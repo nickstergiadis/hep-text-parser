@@ -34,10 +34,7 @@ export function resolveExerciseVideoAssignment({
   canonicalExerciseId,
   canonicalExerciseName = '',
   canonicalLookupKey = '',
-  exerciseName = '',
-  whitelist,
-  legacyVideoUrl = '',
-  legacyVideoSource = ''
+  exerciseName = ''
 }) {
   const fallbackVideo = buildFallbackVideo(canonicalExerciseId || null);
   const resolvedSearchName = resolveCanonicalSearchName({
@@ -52,7 +49,7 @@ export function resolveExerciseVideoAssignment({
     return {
       videoMode: 'search',
       videoSource: 'search',
-      videoLabel: 'Watch video',
+      videoLabel: 'Search for video',
       videoUrl: videoSearchUrl,
       video_links: [videoSearchUrl],
       videoOverrideUrl: videoSearchUrl,

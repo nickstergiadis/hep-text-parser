@@ -6,17 +6,18 @@ HEP Builder Pro is a deterministic, static web app for converting clinician shor
 
 - **Production app:** repository root (`index.html`, `app.js`, `style.css`).
 - **Canonical exercise model:** `data/exercises_master.json`.
-- **Approved runtime video model:** `data/video_whitelist.json` only.
+- **Video data:** `data/video_whitelist.json` (batch/candidate metadata; not used at runtime).
 - **Matching logic:** `src/video/`.
 - **Program output helpers:** `src/app/output.js`.
 - **`upload-ready/`:** optional generated mirror for manual/static handoff workflows only; **not** the GitHub Pages deploy source.
 
 ## Video policy
 
-- Runtime behavior is whitelist-only (no live YouTube searching in user flows).
-- Only approved whitelist rows are attached.
-- Missing approved videos use deterministic fallback: **"Video currently unavailable."**
-- Candidate refresh/validation scripts are batch-only workflows.
+- Runtime behavior uses canonical YouTube search-result links for known exercises.
+- Known exercises resolve to a durable `/results?search_query=` URL labeled **"Search for video"**.
+- Unrecognized exercises use deterministic fallback: **"Video currently unavailable."**
+- Direct watch links (`youtube.com/watch?v=`) are never generated; only stable search-result URLs are used.
+- `data/video_whitelist.json` is retained as batch/candidate metadata only; it is not consulted at runtime.
 
 ## Local commands
 
@@ -41,5 +42,5 @@ Single deploy path: **GitHub Actions workflow** at `.github/workflows/deploy-pag
 - **Source of truth:** root app + canonical JSON data.
 - **Deployment target:** GitHub Pages workflow (`deploy-pages.yml`).
 - **Verification:** `npm run check` (tests + production file/data validation).
-- **Video strategy:** deterministic whitelist + stable fallback.
-- **Known limitation:** whitelist coverage is intentionally conservative; unsupported exercises will render fallback video text.
+- **Video strategy:** canonical YouTube search-result URLs for known exercises; deterministic fallback for unknown exercises.
+- **Known limitation:** unrecognized exercise names render "Video currently unavailable." fallback text.
