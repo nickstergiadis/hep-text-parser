@@ -33,12 +33,9 @@
         <div class="header-row">
           <div>
             <h1>HEP Builder Pro</h1>
-            <p class="subtitle">Paste rough clinician shorthand, generate a patient-ready program, then edit, email, or save as PDF.</p>
+            <p class="subtitle">Turn clinician shorthand into a patient-ready exercise program.</p>
           </div>
-        </div>
-
-        <div class="toolbar-row no-print">
-          <div class="theme-controls" role="group" aria-label="Theme selection">
+          <div class="theme-controls no-print" role="group" aria-label="Theme selection">
             <label for="themeMode" class="theme-label">Theme</label>
             <select id="themeMode" aria-label="Select color theme">
               <option value="system">System</option>
@@ -85,21 +82,28 @@ Band row — 3x12
 Band external rotation — 3x10"></textarea>
         </div>
 
-        <div class="button-row">
-          <button id="sampleBtn" type="button">Load Sample</button>
-          <button id="generateBtn" type="button">Generate Program</button>
-          <button id="printBtn" type="button">Download / Print PDF</button>
-          <button id="emailBtn" type="button">Open Email Draft</button>
-          <button id="copyForEmailBtn" type="button" disabled>Copy for Gmail/Outlook</button>
-          <button id="copyPlainTextBtn" type="button" disabled>Copy Plain Text</button>
+        <div class="button-group-row no-print">
+          <div class="button-group">
+            <button id="sampleBtn" type="button" class="btn-secondary">Load Sample</button>
+            <button id="generateBtn" type="button" class="btn-primary">Generate Program</button>
+          </div>
+          <div class="button-group export-actions" id="exportActions">
+            <span class="btn-group-label">Export</span>
+            <button id="printBtn" type="button" class="btn-outline">PDF / Print</button>
+            <button id="emailBtn" type="button" class="btn-outline">Email Draft</button>
+            <button id="copyForEmailBtn" type="button" class="btn-outline" disabled>Copy for Gmail</button>
+            <button id="copyPlainTextBtn" type="button" class="btn-outline" disabled>Plain Text</button>
+          </div>
         </div>
         <p id="copyStatus" class="helper copy-status" role="status" aria-live="polite"></p>
       </section>
 
       <section class="card editor-shell">
         <div class="section-title-row">
-          <h2>Editable Exercise Cards</h2>
-          <p class="section-note">Review and edit before sending. Changes update the live preview.</p>
+          <div>
+            <h2>Review &amp; Edit</h2>
+            <p class="section-note">Adjust any exercise before sending. Changes update the preview instantly.</p>
+          </div>
         </div>
         <div id="editorList">
           <p class="empty">Generate a program to review editable exercise cards.</p>
